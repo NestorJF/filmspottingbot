@@ -49,3 +49,53 @@ def test_chat_daily_limit(settings, monkeypatch):
         assert codes == [200, 200, 429]
     finally:
         get_settings.cache_clear()
+
+
+def _register(email: str) -> dict:
+    res = client.post("/auth/register", json={"email": email, "name": "Ana", "password": "secreto123"})
+    assert res.status_code == 201, res.text
+    return res.json()
+
+
+def test_register_login_me_logout(settings):
+    session = _register("ana@example.com")
+    assert client.post("/auth/register", json={
+        "email": "ANA@example.com", "name": "Otra", "password": "secreto123"}).status_code == 409
+    assert client.post("/auth/login", json={"email": "ana@example.com", "password": "malmal12"}).status_code == 401
+
+    token = client.post("/auth/login", json={"email": "Ana@Example.com", "password": "secreto123"}).json()["token"]
+    headers = {"Authorization": f"Bearer {token}"}
+    assert client.get("/auth/me", headers=headers).json()["email"] == "ana@example.com"
+    assert client.post("/auth/logout", headers=headers).status_code == 204
+    assert client.get("/auth/me", headers=headers).status_code == 401
+    assert client.get("/auth/me", headers={"Authorization": f"Bearer {session['token']}"}).status_code == 200
+
+
+def test_history_requires_login():
+    assert client.get("/history").status_code == 401
+
+
+def test_chat_saves_history_for_signed_in_user(settings, monkeypatch):
+    from filmspotting.agent import graph
+    from filmspotting.agent.graph import ChatReply
+
+    def fake_chat(message, thread_id):
+        return ChatReply(thread_id=thread_id, question="¿Cuál?", options=["Sintel", "Sintel 2"])
+
+    def fake_resume(answer, thread_id):
+        return ChatReply(thread_id=thread_id, reply="Listo", files=["/x/data/outputs/a.png"], titles=["Sintel"])
+
+    monkeypatch.setattr(graph, "chat", fake_chat)
+    monkeypatch.setattr(graph, "resume", fake_resume)
+    headers = {"Authorization": f"Bearer {_register('history@example.com')['token']}"}
+
+    asked = client.post("/chat", json={"message": "dragón"}, headers=headers).json()
+    assert asked["question"] == "¿Cuál?"
+    done = client.post(f"/chat/{asked['thread_id']}/resume", json={"answer": "Sintel"}, headers=headers).json()
+    assert done["files"] == ["/outputs/a.png"] and done["titles"] == ["Sintel"]
+
+    [entry] = client.get("/history", headers=headers).json()
+    assert entry["prompt"] == "dragón → Sintel" and entry["titles"] == ["Sintel"]
+    # Anonymous requests still work and aren't recorded anywhere.
+    assert client.post("/chat", json={"message": "hola"}).status_code == 200
+

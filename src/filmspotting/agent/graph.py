@@ -102,6 +102,34 @@ class ChatReply:
     files: list[str] = field(default_factory=list)
     question: str | None = None  # set when the agent is waiting for the user (interrupt)
     options: list[str] = field(default_factory=list)
+    titles: list[str] = field(default_factory=list)  # titles the rendered files come from
+
+
+RENDER_TOOLS = {"render_frame", "compare_frames", "render_clip"}
+
+
+def _titles(turn: list) -> list[str]:
+    """Titles used by the render calls of this turn, as stored in the library when they resolve."""
+    from filmspotting.commands.executor import ResolutionError, _resolve_media
+    from filmspotting.commands.schemas import FrameSource
+
+    titles: list[str] = []
+    for message in turn:
+        if not isinstance(message, AIMessage):
+            continue
+        for call in message.tool_calls:
+            if call["name"] not in RENDER_TOOLS:
+                continue
+            args = call["args"]
+            for source in args.get("sources") or [args.get("source") or {}]:
+                try:
+                    media = _resolve_media(FrameSource.model_validate(source))
+                except (ResolutionError, ValueError):
+                    media = None
+                title = media.title if media else source.get("title")
+                if title and title not in titles:
+                    titles.append(title)
+    return titles
 
 
 def _reply(graph, thread_id: str, result: dict) -> ChatReply:
@@ -109,7 +137,7 @@ def _reply(graph, thread_id: str, result: dict) -> ChatReply:
     last_human = max(i for i, m in enumerate(messages) if isinstance(m, HumanMessage))
     turn = messages[last_human + 1:]
     files = [f for m in turn if isinstance(m, ToolMessage) and m.artifact for f in m.artifact]
-    reply = ChatReply(thread_id=thread_id, files=files)
+    reply = ChatReply(thread_id=thread_id, files=files, titles=_titles(turn) if files else [])
     if interrupts := result.get("__interrupt__"):
         payload = interrupts[0].value
         reply.question, reply.options = payload["question"], payload.get("options", [])

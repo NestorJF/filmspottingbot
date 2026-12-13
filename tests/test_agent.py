@@ -25,6 +25,17 @@ def test_chat_renders_frame_and_returns_files(library):
     assert reply.reply == "Listo: Sample Movie @ 00:00:03."
     assert len(reply.files) == 1 and reply.files[0].endswith(".png")
     assert reply.question is None
+    assert reply.titles == ["Sample Movie"]
+
+
+def test_reply_titles_use_library_names(library):
+    model = ScriptedModel(messages=iter([
+        _call("compare_frames", {"sources": [{"title": "sample movie", "timestamp": "1"},
+                                             {"title": "Sample Movie", "timestamp": "3"}]}),
+        AIMessage(content="Hecho."),
+    ]))
+    reply = chat("compara", "t4", graph=build_graph(model, InMemorySaver()))
+    assert reply.titles == ["Sample Movie"]
 
 
 def test_ask_user_interrupts_and_resumes(library):
