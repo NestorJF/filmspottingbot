@@ -18,6 +18,7 @@ class Settings(BaseSettings):
 
     library_dir: Path = Path("library")
     data_dir: Path = Path("data")
+    frontend_dir: Path = Path("frontend/dist")  # built React app, served at / when present
     provider: str = "anthropic"  # anthropic | google | ollama
     model: str = "claude-opus-5-5"
     effort: str = "medium"  # low | medium | high | xhigh | max (Anthropic only)

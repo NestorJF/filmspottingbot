@@ -99,3 +99,16 @@ def test_chat_saves_history_for_signed_in_user(settings, monkeypatch):
     # Anonymous requests still work and aren't recorded anywhere.
     assert client.post("/chat", json={"message": "hola"}).status_code == 200
 
+
+def test_serves_frontend_with_spa_fallback(settings, tmp_path, monkeypatch):
+    from filmspotting.config import get_settings
+
+    (tmp_path / "assets").mkdir()
+    (tmp_path / "index.html").write_text("<div id=root></div>")
+    (tmp_path / "assets" / "app.js").write_text("console.log(1)")
+    monkeypatch.setattr(get_settings(), "frontend_dir", tmp_path)
+    assert client.get("/assets/app.js").text == "console.log(1)"
+    assert client.get("/gallery").text == "<div id=root></div>"
+    assert client.get("/docs").status_code == 200
+    assert client.get("/outputs/missing.png").status_code == 404
+    assert client.get("/assets/..%2F..%2Fsecret").text == "<div id=root></div>"

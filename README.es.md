@@ -52,6 +52,23 @@ Formato de fuente: `"Título [SxxEyy][@timestamp|@frase]"` o `"#<id>@..."`. Opci
 | GET | `/media/search?q=...&quotes=true` | Búsqueda |
 | POST | `/library/scan` | Re-indexar |
 | GET | `/outputs/{name}` | Descarga del resultado |
+| POST | `/auth/register`, `/auth/login` | `{"email", "password"[, "name"]}` → `token` + `user` |
+| POST | `/auth/logout` · GET `/auth/me` | Cerrar la sesión · el usuario actual |
+| GET | `/history` | Los archivos generados por el usuario (con `Authorization: Bearer <token>`) |
+
+`/chat` funciona sin cuenta; con un token, los archivos que genera se guardan en el historial de ese usuario, junto con los títulos de las películas.
+
+## Aplicación web
+
+Un frontend en React + TypeScript en `frontend/`: registro e inicio de sesión, un estudio para pedir fotogramas al agente, un historial agrupado por película, una página de ayuda, y español/inglés.
+
+```bash
+uv run filmspotting serve            # API en :8000
+cd frontend && npm install && npm run dev   # http://localhost:5173, hace de proxy a la API
+npm test                             # Vitest
+```
+
+`npm run build` genera `frontend/dist`, que `filmspotting serve` sirve en `/` (cámbialo con `FILMSPOTTING_FRONTEND_DIR`). La imagen Docker lo compila en una etapa de Node. Las cuentas se guardan en `data/accounts.db` (contraseñas con scrypt; de cada token de sesión solo se guarda su hash). En Cloud Run el directorio de datos es de cada instancia, así que las cuentas y el historial se pierden cuando el servicio escala a cero.
 
 ## Gemini (Google AI Studio o Vertex AI)
 

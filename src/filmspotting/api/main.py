@@ -206,3 +206,19 @@ def resume_chat(thread_id: str, body: ResumeRequest,
     prompt = f"{original} → {body.answer}" if original else body.answer
     return _chat_response(graph.resume(body.answer, thread_id), prompt, user)
 
+
+# Unmatched requests under these prefixes are API mistakes: answer 404, not the web app.
+API_PREFIXES = {"auth", "chat", "command", "history", "library", "media", "outputs"}
+
+
+@app.get("/{path:path}", include_in_schema=False)
+def frontend(path: str) -> FileResponse:
+    """Serve the built React app (frontend/dist), falling back to index.html for client-side routes."""
+    root = get_settings().frontend_dir.resolve()
+    index = root / "index.html"
+    if path.split("/", 1)[0] in API_PREFIXES or not index.is_file():
+        raise HTTPException(status_code=404, detail="Not found")
+    target = (root / path).resolve()
+    if path and target.is_relative_to(root) and target.is_file():
+        return FileResponse(target)
+    return FileResponse(index)
