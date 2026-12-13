@@ -64,7 +64,7 @@ Un frontend en React + TypeScript en `frontend/`: registro e inicio de sesión, 
 
 ```bash
 uv run filmspotting serve            # API en :8000
-cd frontend && npm install && npm run dev   # http://localhost:5173, hace de proxy a la API
+cd frontend && npm install && npm run dev   # Node 22.12+; http://localhost:5173, hace de proxy a la API
 npm test                             # Vitest
 ```
 

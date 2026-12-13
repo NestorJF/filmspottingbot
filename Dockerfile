@@ -1,5 +1,5 @@
 # Build the React frontend; FastAPI serves frontend/dist at /.
-FROM node:22-slim AS frontend
+FROM node:26-slim AS frontend
 WORKDIR /frontend
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci

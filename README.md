@@ -64,7 +64,7 @@ A React + TypeScript frontend in `frontend/`: sign up and sign in, a studio to a
 
 ```bash
 uv run filmspotting serve            # API on :8000
-cd frontend && npm install && npm run dev   # http://localhost:5173, proxies the API
+cd frontend && npm install && npm run dev   # Node 22.12+; http://localhost:5173, proxies the API
 npm test                             # Vitest
 ```
 
